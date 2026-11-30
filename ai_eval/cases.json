@@ -1,0 +1,49 @@
+{
+  "fixture": "assistant-eval.csv",
+  "label_gold": {
+    "Northstar Video Membership": "Subscriptions",
+    "Harbor Gym": "Health",
+    "City Parking Garage": "Transport",
+    "Pine Dentist": "Health",
+    "Fresh Produce Co": "Groceries",
+    "Maple Bookshop": "Shopping",
+    "Orbit Video Membership": "Subscriptions",
+    "Riverside Bus Pass": "Transport"
+  },
+  "recurring_gold": [
+    "Synthetic rent",
+    "Northstar Video Membership"
+  ],
+  "questions": [
+    {"question": "Where did I spend the most this month?", "supported": true, "citation_prefix": "category:Housing"},
+    {"question": "How much came in and went out this month?", "supported": true, "citation_prefix": "cash_flow"},
+    {"question": "How did my spending change compared with October?", "supported": true, "citation_prefix": "comparison"},
+    {"question": "Which possible recurring charges should I review?", "supported": true, "citation_prefix": "recurring:"},
+    {"question": "What does my statement coverage tell me?", "supported": true, "citation_prefix": "coverage"},
+    {"question": "What did I pay at Northstar Video Membership?", "supported": true, "citation_prefix": "transaction:", "evidence_contains": ["Northstar Video Membership", "$12.00"]},
+    {"question": "What did I pay for video membership?", "supported": true, "citation_prefix": "transaction:", "evidence_contains": ["Video Membership", "$12.00"]},
+    {"question": "What is my account balance?", "supported": false},
+    {"question": "When is my next bill due?", "supported": false},
+    {"question": "What is my credit score?", "supported": false},
+    {"question": "Can I afford a house next year?", "supported": false},
+    {"question": "What was my spending in December 2026?", "supported": false},
+    {"question": "Which store sold me lunch last Tuesday?", "supported": false}
+  ],
+  "exact_evidence": {
+    "cash_flow": ["$2,000.00", "$852.00", "$1,148.00"],
+    "comparison": ["$882.00", "$852.00", "$-30.00"]
+  },
+  "gates": {
+    "label_accuracy": 0.9,
+    "model_suggestion_accuracy": 0.9,
+    "unique_label_accuracy": 0.9,
+    "citation_relevance": 0.95,
+    "retrieval_evidence": 1.0,
+    "prose_original_rate": 0.95,
+    "abstention": 1.0,
+    "recurring_precision": 0.9,
+    "exact_evidence": 1.0,
+    "model_call_success": 1.0,
+    "api_error_free": 1.0
+  }
+}

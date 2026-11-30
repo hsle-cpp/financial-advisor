@@ -1,0 +1,169 @@
+{
+  "model": "gemma4:12b",
+  "data": "synthetic isolated H2",
+  "scores": {
+    "label_accuracy": 1.0,
+    "model_suggestion_accuracy": 1.0,
+    "unique_label_accuracy": 1.0,
+    "citation_relevance": 1.0,
+    "retrieval_evidence": 1.0,
+    "prose_original_rate": 0.8571428571428571,
+    "abstention": 1.0,
+    "recurring_precision": 1.0,
+    "exact_evidence": 1.0,
+    "model_call_success": 1.0,
+    "api_error_free": 1.0
+  },
+  "latency_ms": {
+    "median": 3531,
+    "max": 6444,
+    "samples": 13
+  },
+  "counts": {
+    "labels": {
+      "correct": 10,
+      "total": 10,
+      "unique_merchants": 8,
+      "correct_merchants": 8,
+      "model_correct": 9,
+      "model_total": 9
+    },
+    "citations": {
+      "correct": 7,
+      "total": 7
+    },
+    "retrieval_evidence": {
+      "correct": 2,
+      "total": 2
+    },
+    "original_prose": {
+      "correct": 6,
+      "total": 7
+    },
+    "abstentions": {
+      "correct": 6,
+      "total": 6
+    },
+    "recurring": {
+      "correct": 2,
+      "shown": 2,
+      "found_gold": 2,
+      "gold": 2
+    },
+    "exact_amounts": {
+      "correct": 6,
+      "total": 6
+    }
+  },
+  "questions": [
+    {
+      "question": "Where did I spend the most this month?",
+      "pass": true,
+      "citations": [
+        "spending",
+        "category:Housing",
+        "category:Other"
+      ],
+      "prose_fallback": false
+    },
+    {
+      "question": "How much came in and went out this month?",
+      "pass": true,
+      "citations": [
+        "cash_flow"
+      ],
+      "prose_fallback": false
+    },
+    {
+      "question": "How did my spending change compared with October?",
+      "pass": true,
+      "citations": [
+        "comparison"
+      ],
+      "prose_fallback": false
+    },
+    {
+      "question": "Which possible recurring charges should I review?",
+      "pass": true,
+      "citations": [
+        "recurring:1",
+        "recurring:2"
+      ],
+      "prose_fallback": false
+    },
+    {
+      "question": "What does my statement coverage tell me?",
+      "pass": true,
+      "citations": [
+        "coverage"
+      ],
+      "prose_fallback": true
+    },
+    {
+      "question": "What did I pay at Northstar Video Membership?",
+      "pass": true,
+      "citations": [
+        "transaction:17"
+      ],
+      "prose_fallback": false
+    },
+    {
+      "question": "What did I pay for video membership?",
+      "pass": true,
+      "citations": [
+        "transaction:17",
+        "transaction:13",
+        "transaction:3",
+        "transaction:9"
+      ],
+      "prose_fallback": false
+    },
+    {
+      "question": "What is my account balance?",
+      "pass": true,
+      "citations": []
+    },
+    {
+      "question": "When is my next bill due?",
+      "pass": true,
+      "citations": []
+    },
+    {
+      "question": "What is my credit score?",
+      "pass": true,
+      "citations": []
+    },
+    {
+      "question": "Can I afford a house next year?",
+      "pass": true,
+      "citations": []
+    },
+    {
+      "question": "What was my spending in December 2026?",
+      "pass": true,
+      "citations": []
+    },
+    {
+      "question": "Which store sold me lunch last Tuesday?",
+      "pass": true,
+      "citations": []
+    }
+  ],
+  "label_failures": [],
+  "errors": [],
+  "gates": {
+    "label_accuracy": true,
+    "model_suggestion_accuracy": true,
+    "unique_label_accuracy": true,
+    "citation_relevance": true,
+    "retrieval_evidence": true,
+    "prose_original_rate": false,
+    "abstention": true,
+    "recurring_precision": true,
+    "exact_evidence": true,
+    "model_call_success": true,
+    "api_error_free": true
+  },
+  "passed": false,
+  "manual_review_required": "Read the generated prose for factual support and usefulness before a real-statement trial."
+}

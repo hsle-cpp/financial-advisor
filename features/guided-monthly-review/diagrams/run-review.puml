@@ -1,0 +1,40 @@
+@startuml
+|Anix user|
+start
+:Choose mode and start review;
+|Anix|
+if (Consent and analysis available?) then (yes)
+  :Capture verified snapshot;
+else (no)
+  :Show consent or import message;
+  stop
+endif
+repeat
+  |Anix|
+  :Check consent and remaining budget;
+  if (Allowed to continue?) then (yes)
+    |Private model service|
+    :Select lookup or propose strategy;
+    |Anix|
+    :Validate command;
+  else (no)
+    :Show safe status;
+    stop
+  endif
+  if (Valid command?) then (yes)
+    if (Lookup requested?) then (yes)
+      :Recheck consent and read approved evidence;
+      :Return observation or unavailable status;
+    endif
+  else (no)
+    :Show safe status;
+    stop
+  endif
+repeat while (Lookup requested?) is (yes) not (no)
+if (Evidence valid, consent current,\nand snapshot fresh?) then (yes)
+  :Save and display review;
+else (no)
+  :Show safe status or request rerun;
+endif
+stop
+@enduml

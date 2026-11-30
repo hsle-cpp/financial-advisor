@@ -1,0 +1,8 @@
+{
+  "version": "1.0",
+  "entries": [
+    {"id": "budgeting-basics", "topic": "budgeting", "title": "Review a spending category", "body": "Compare recorded spending with your priorities and check the transactions behind a category before changing a budget. A partial statement cannot establish the full month.", "reviewer": null, "reviewed_at": null, "review_status": "draft", "limitations": "Education only; no personalized affordability decision."},
+    {"id": "saving-basics", "topic": "saving", "title": "Set a savings goal", "body": "A goal can help organize a plan. Check actual account records before deciding what amount, if any, to set aside. Positive cash flow in an imported statement is not verified savings.", "reviewer": null, "reviewed_at": null, "review_status": "draft", "limitations": "No recommendation for a specific savings amount."},
+    {"id": "debt-basics", "topic": "debt", "title": "Understand recorded debt payments", "body": "Review recorded payments, current balances, interest rates, and terms from the lender before comparing repayment options. Transaction data alone cannot determine the best repayment strategy.", "reviewer": null, "reviewed_at": null, "review_status": "draft", "limitations": "No payoff recommendation or loan advice."}
+  ]
+}

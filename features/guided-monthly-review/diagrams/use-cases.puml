@@ -1,0 +1,12 @@
+@startuml
+left to right direction
+actor "Anix user" as User
+actor "Private model service" as Model
+rectangle Anix {
+  usecase "UC-09\nRun guided monthly review" as Run
+  usecase "UC-10\nInspect review evidence" as Evidence
+}
+User -- Run
+User -- Evidence
+Run -- Model
+@enduml

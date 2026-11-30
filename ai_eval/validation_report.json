@@ -1,0 +1,62 @@
+{
+  "runs": 3,
+  "passed_runs": 2,
+  "pass_rate": 0.6666666666666666,
+  "passed": false,
+  "results": [
+    {
+      "passed": true,
+      "scores": {
+        "label_accuracy": 1.0,
+        "model_suggestion_accuracy": 1.0,
+        "unique_label_accuracy": 1.0,
+        "citation_relevance": 1.0,
+        "retrieval_evidence": 1.0,
+        "prose_original_rate": 1.0,
+        "abstention": 1.0,
+        "recurring_precision": 1.0,
+        "exact_evidence": 1.0,
+        "model_call_success": 1.0,
+        "api_error_free": 1.0
+      },
+      "errors": [],
+      "label_failures": []
+    },
+    {
+      "passed": false,
+      "scores": {
+        "label_accuracy": 1.0,
+        "model_suggestion_accuracy": 1.0,
+        "unique_label_accuracy": 1.0,
+        "citation_relevance": 1.0,
+        "retrieval_evidence": 1.0,
+        "prose_original_rate": 0.8571428571428571,
+        "abstention": 1.0,
+        "recurring_precision": 1.0,
+        "exact_evidence": 1.0,
+        "model_call_success": 1.0,
+        "api_error_free": 1.0
+      },
+      "errors": [],
+      "label_failures": []
+    },
+    {
+      "passed": true,
+      "scores": {
+        "label_accuracy": 1.0,
+        "model_suggestion_accuracy": 1.0,
+        "unique_label_accuracy": 1.0,
+        "citation_relevance": 1.0,
+        "retrieval_evidence": 1.0,
+        "prose_original_rate": 1.0,
+        "abstention": 1.0,
+        "recurring_precision": 1.0,
+        "exact_evidence": 1.0,
+        "model_call_success": 1.0,
+        "api_error_free": 1.0
+      },
+      "errors": [],
+      "label_failures": []
+    }
+  ]
+}

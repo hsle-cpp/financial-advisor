@@ -1,0 +1,21 @@
+@startuml
+|Anix user|
+start
+:Select View evidence;
+|Anix|
+if (Access and consent current?) then (yes)
+  if (Source revisions current?) then (yes)
+    :Display cited values, periods,\nstrategy and limitations;
+    |Anix user|
+    if (Open source link?) then (yes)
+      :Open Overview, Transactions or Goal;
+    endif
+  else (no)
+    |Anix|
+    :Request a fresh review;
+  endif
+else (no)
+  :Show unavailable status;
+endif
+stop
+@enduml

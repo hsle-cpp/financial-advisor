@@ -1,0 +1,9 @@
+__pycache__/
+.venv/
+data/
+*.pyc
+frontend/node_modules/
+frontend/dist/
+frontend/.expo/
+.run/
+.DS_Store

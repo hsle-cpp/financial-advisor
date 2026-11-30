@@ -1,0 +1,16 @@
+@startuml
+top to bottom direction
+component "Expo Insights and evidence panel" as UI
+rectangle "Spring Boot" {
+  component "Review API" as API
+  component "Review orchestrator" as Agent
+  component "Approved strategy catalog" as Catalog
+}
+database "H2\nConsent, analysis, goals and reviews" as DB
+component "Private Ollama model service" as Model
+UI --> API
+API --> Agent
+Agent --> DB : verified snapshots and review state
+Agent --> Catalog : eligible strategies
+Agent --> Model : bounded inference
+@enduml
