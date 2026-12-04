@@ -1,0 +1,12 @@
+# Version limits applied on top of requirements.txt. scripts/start.ps1 installs with:
+#   pip install -r python_backend/requirements.txt -c python_backend/constraints.txt
+# A constraints file never installs anything itself; it only limits versions.
+#
+# FastAPI 0.165.1 (the newest release on 2026-12-04) requires opentelemetry-api.
+# With opentelemetry-api 1.46.0, FastAPI no longer recognizes the default,
+# unconfigured logger provider, then calls get_logger() with arguments 1.46
+# rejects. Every HTTP request fails with HTTP 500 and a TypeError in the log.
+# ai_eval/release_eval.py calls the API functions directly, not over HTTP, so it
+# still passes. Remove this limit once requirements.txt pins a working
+# combination or a FastAPI release fixes the check.
+opentelemetry-api<1.46
