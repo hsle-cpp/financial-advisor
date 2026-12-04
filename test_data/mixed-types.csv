@@ -1,0 +1,14 @@
+date,description,amount,category,transaction_type
+2026-10-01,Monthly salary,3200.00,Income,income
+2026-10-03,Apartment rent,-1250.00,Housing,expense
+2026-10-05,Greenleaf Market groceries,-142.18,Groceries,expense
+2026-10-07,Online store refund,36.50,Shopping,refund
+2026-10-09,Transfer to savings,-400.00,Savings,transfer
+2026-10-12,Transfer from savings,150.00,Savings,transfer
+2026-10-14,Cash deposit,60.00,,unknown
+2026-10-16,ATM withdrawal,-80.00,Other,unknown
+2026-10-18,Payroll correction,-25.00,Income,income
+2026-10-20,Store credit,12.00,Shopping,expense
+2026-10-22,Side gig payment,240.00,,
+2026-10-24,Emergency fund transfer,-100.00,,
+2026-10-26,Pharmacy,-23.40,,

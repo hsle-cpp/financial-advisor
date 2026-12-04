@@ -1,0 +1,37 @@
+@startuml
+' Use cases from docs/PRODUCT_SPEC_v1.0.md, plus unnumbered ones the app also supports.
+left to right direction
+actor "Anix user" as User
+actor "Local model service\n(Ollama, or mock fixtures)" as Model
+
+rectangle "Anix (Python and React build)" {
+  usecase "UC-01\nImport and check coverage" as UC1
+  usecase "UC-02\nSelect and inspect a period" as UC2
+  usecase "UC-03\nCorrect a category" as UC3
+  usecase "UC-04\nGet a cited month review" as UC4
+  usecase "UC-05\nAsk a follow-up and\ninspect evidence" as UC5
+  usecase "UC-06\nWithdraw or delete" as UC6
+  usecase "Track a savings goal" as Goal
+  usecase "Suggest categories" as Suggest
+  usecase "Preview an import\nand list every problem" as Preview
+  usecase "Map a bank's CSV format" as Map
+  usecase "Change similar rows and\nremember the category" as Similar
+  usecase "Delete one statement" as DeleteOne
+}
+
+User -- UC1
+User -- UC2
+User -- UC3
+User -- UC4
+User -- UC5
+User -- UC6
+User -- Goal
+User -- DeleteOne
+UC1 .> Preview : <<include>>
+Map .> UC1 : <<extend>>
+Suggest .> UC3 : <<extend>>
+Similar .> UC3 : <<extend>>
+UC4 -- Model
+UC5 -- Model
+Suggest -- Model
+@enduml

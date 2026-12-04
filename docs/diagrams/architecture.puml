@@ -1,0 +1,64 @@
+@startuml
+' Components of the current Python and React build.
+top to bottom direction
+
+actor "Anix user" as User
+
+package "Browser" as BrowserPkg {
+  component "React app\nfrontend/src/App.jsx and api.js" as UI
+  component "CSV conversion\nfrontend/src/csv.js" as Csv
+  database "localStorage\nanix-period, anix-theme" as Store
+}
+
+component "Vite dev server\n127.0.0.1:5173" as Vite
+
+package "python_backend/app.py on uvicorn, 127.0.0.1:8080" as ApiPkg {
+  component "HTTP routes\n/api/*" as Routes
+  component "CSV import\ncheck_csv(), parse_csv(),\napply_saved_rules()" as Import
+  component "Deterministic analysis\nanalysis(), coverage(), recurring()" as Analysis
+  component "Evidence builder\nevidence()" as Evidence
+  component "Ask Anix\nchat() and its checks" as Chat
+  component "Guided reviews\nreview_worker() thread" as Reviews
+  component "Category suggestions\nsuggest_labels()" as Labels
+  component "Model gateway\nmodel_json()\nlocal, mock or offline" as Gateway
+}
+
+database "SQLite file\nANIX_DB_PATH" as DB
+file "python_backend/guidance.json\nversion 1.0, draft entries" as Guidance
+file "python_backend/sample.csv" as Sample
+node "Ollama on 127.0.0.1:11434\ngemma4:12b, nomic-embed-text" as Ollama
+
+package "Checks" as ChecksPkg {
+  component "ai_eval/release_eval.py" as ReleaseEval
+  component "ai_eval/evaluate.py" as Evaluate
+}
+
+User --> UI
+UI --> Store : selected month and theme
+UI --> Csv : a bank's format, rewritten as\ndate,description,amount
+UI --> Vite : /api/*
+Vite --> Routes : proxy
+Routes --> Import
+Routes --> Analysis
+Routes --> Chat
+Routes --> Reviews
+Routes --> Labels
+Routes --> DB : consent, goal, category changes,\ncategory rules, feedback\nand deletion
+Routes --> Sample : GET /api/sample
+Import --> DB : imports and transactions;\nreads category_rules
+Analysis --> DB : reads all rows on every request
+Evidence --> Analysis
+Evidence --> Guidance
+Chat --> Evidence
+Reviews --> Evidence
+Reviews --> DB : review status and artifact
+Labels --> DB : suggested_category
+Chat --> Gateway
+Reviews --> Gateway
+Labels --> Gateway
+Gateway --> Ollama : /api/chat, local mode only
+Chat ..> Ollama : /api/embed, local mode only
+Routes ..> Ollama : /api/tags for the setup check,\nlocal mode only
+ReleaseEval ..> Routes : calls route functions directly,\nstubs model_json(), no HTTP
+Evaluate ..> Routes : HTTP to its own uvicorn server\nwith a temporary database
+@enduml

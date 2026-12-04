@@ -1,0 +1,67 @@
+@startuml
+' UC-01: import a CSV statement. The dialog is ImportDialog in App.jsx, the
+' conversion is in frontend/src/csv.js, and the routes are
+' POST /api/imports/preview and POST /api/imports in python_backend/app.py.
+autonumber
+actor "Anix user" as User
+participant "React app\nApp.jsx and csv.js" as UI
+participant "FastAPI\napp.py" as API
+database "SQLite" as DB
+
+User -> UI : Add a statement: choose or drop a CSV file,\nor choose the sample
+opt The user chose the sample
+  UI -> API : GET /api/sample
+  API --> UI : sample.csv text
+end
+opt The file lacks Anix's column names, or the user chose to adjust them
+  UI -> UI : parseCsv() and guessMapping(): the header row,\nthe date, description and amount columns,\nthe date format and the sign of spending
+  UI -> UI : buildAnixCsv(): rewrite the rows as\ndate,description,amount
+end
+loop 250 ms after the file or a column setting changes
+  UI -> API : POST /api/imports/preview with the filename and CSV text
+  API -> API : check_csv(): every problem, not only the first
+  opt Consent is on
+    API -> DB : Read import checksums, category_rules,\nand the rows in the file's date range
+  end
+  API --> UI : valid, problems, sample rows, and with consent:\nalreadyImported, possibleDuplicates, savedRuleMatches
+  UI --> User : The problems, or the first rows as they will be added
+end
+User -> UI : Tick the consent box and choose Add statement,\nwhich is enabled only when the preview is valid
+opt Analysis consent is off
+  UI -> API : POST /api/consent with consent: true
+  API -> DB : consent = 1, consent_generation + 1
+  API --> UI : state
+end
+UI -> API : POST /api/imports with the filename and the same CSV text
+API -> API : parse_csv(): the same checks as check_csv(),\nstopping at the first problem
+alt The CSV is invalid
+  API --> UI : 400 with the first problem,\nfor example "Row 3: amount is invalid"
+  UI --> User : Show the message
+else The CSV is valid
+  API -> DB : Read consent
+  alt Consent is off
+    API --> UI : 403
+    UI --> User : Show the message
+  else Consent is on
+    alt Same SHA-256 checksum as an earlier import
+      API --> UI : 201 with state and importResult,\nreplayed: true, no rows added
+    else New statement
+      API -> DB : Read category_rules
+      API -> API : apply_saved_rules(): a row without a category\nfrom the file takes its merchant's saved category
+      API -> DB : INSERT into imports: checksum,\ndeclared and observed ranges, ignored columns
+      API -> DB : INSERT into transactions: cents, category,\nlabel source, type and statement ID
+      API -> DB : analysis_revision + 1
+      API --> UI : 201 with state and importResult: acceptedCount,\nperiods, savedRuleMatches, replayed: false
+    end
+    UI -> UI : Select the newest month in the file\nand save it in localStorage
+    opt The selected month, analysisRevision or consent changed
+      UI -> API : GET /api/analysis?period=YYYY-MM
+      UI -> API : GET /api/reminders?period=YYYY-MM
+    end
+    opt analysisRevision or consent changed
+      UI -> API : GET /api/imports
+    end
+    UI --> User : The month's totals, coverage notes,\nrecurring candidates and import history
+  end
+end
+@enduml

@@ -1,0 +1,118 @@
+@startuml
+' SQLite tables in python_backend/app.py. initialize() creates them with
+' CREATE TABLE IF NOT EXISTS, then uses ALTER TABLE to add each column in
+' its additions dict that a table lacks. Those columns are listed below
+' each table's dotted line. A * marks a NOT NULL column.
+hide circle
+
+entity "settings, one row with id 1" as settings {
+  * id : INTEGER <<PK>>
+  --
+  * consent : INTEGER
+  * consent_generation : INTEGER
+  * analysis_revision : INTEGER
+  * goal_revision : INTEGER
+  * goal_configured : INTEGER
+  * goal_name : TEXT
+  * goal_target_cents : INTEGER
+  * goal_saved_cents : INTEGER
+}
+
+entity imports {
+  * id : INTEGER <<PK>>
+  --
+  * filename : TEXT
+  * imported_at : TEXT, UTC ISO 8601
+  * row_count : INTEGER
+  * checksum : TEXT <<UNIQUE>>
+  .. from the additions dict ..
+  declared_start : TEXT
+  declared_end : TEXT
+  observed_start : TEXT
+  observed_end : TEXT
+  * ignored_columns : TEXT, JSON list
+}
+
+entity transactions {
+  * id : INTEGER <<PK>>
+  --
+  * import_id : INTEGER <<FK>>
+  * posted : TEXT, YYYY-MM-DD
+  * description : TEXT
+  * amount_cents : INTEGER
+  * category : TEXT
+  * label_source : TEXT, EXPLICIT / SAVED_RULE / RULE / USER
+  suggested_category : TEXT
+  .. from the additions dict ..
+  statement_id : TEXT, the CSV transaction_id
+  transaction_type : TEXT
+  account_label : TEXT
+  original_category : TEXT
+  corrected_at : TEXT
+}
+
+entity agent_reviews {
+  * id : TEXT <<PK>>, a UUID
+  --
+  * request_key : TEXT <<UNIQUE>>, the Idempotency-Key
+  * mode : TEXT
+  * status : TEXT
+  * analysis_revision : INTEGER
+  * goal_revision : INTEGER
+  * consent_generation : INTEGER
+  * created_at : REAL, Unix time
+  artifact : TEXT, JSON
+  .. from the additions dict ..
+  period : TEXT, YYYY-MM
+  guidance_version : TEXT
+}
+
+entity category_rules {
+  * id : INTEGER <<PK>>
+  --
+  * merchant_key : TEXT <<UNIQUE>>
+  * category : TEXT
+  * saved_at : TEXT, UTC ISO 8601
+}
+
+entity feedback {
+  * id : INTEGER <<PK>>
+  --
+  * useful : INTEGER
+  * created_at : TEXT
+}
+
+imports ||--o{ transactions : ON DELETE CASCADE
+agent_reviews ..> settings : copies the three counters\nwhen a review starts
+category_rules ..> transactions : sets category and\nlabel_source SAVED_RULE\non later imports
+
+note bottom of settings
+  A new import, deleting a statement, a category change
+  (one row or several) and DELETE /api/data increase
+  analysis_revision. Saving a goal and DELETE /api/data
+  increase goal_revision. Every POST /api/consent and
+  DELETE /api/data increase consent_generation.
+  Saving or removing a category rule changes no counter.
+end note
+
+note right of imports
+  checksum is the SHA-256 of the CSV text.
+  Importing the same text again is a replay
+  and adds no rows. The CSV text itself
+  is not stored.
+end note
+
+note right of category_rules
+  merchant_key is merchant_key(description):
+  lowercase letters and single spaces. A rule has
+  no foreign key: import_statement() looks it up
+  for each row without a category from the file.
+  It never changes rows that are already stored.
+  DELETE /api/data deletes every rule.
+end note
+
+note bottom of transactions
+  Totals are calculated from these rows
+  on every request; nothing is cached.
+end note
+@enduml

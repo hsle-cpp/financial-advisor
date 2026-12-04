@@ -1,0 +1,15 @@
+date,description,amount,category,transaction_id,transaction_type,account_label,statement_start,statement_end,memo
+2026-09-01,Monthly salary,3800.00,Income,fc-0001,income,Demo checking,2026-09-01,2026-10-31,payroll
+2026-09-02,Apartment rent,-1400.00,Housing,fc-0002,expense,Demo checking,2026-09-01,2026-10-31,
+2026-09-05,Greenleaf Market groceries,-132.45,Groceries,fc-0003,expense,Demo checking,2026-09-01,2026-10-31,
+2026-09-12,Electric utility,-88.10,Utilities,fc-0004,expense,Demo checking,2026-09-01,2026-10-31,
+2026-09-15,Savings transfer,-300.00,Savings,fc-0005,transfer,Demo checking,2026-09-01,2026-10-31,monthly
+2026-09-20,Corner Cafe,-16.75,Dining,fc-0006,expense,Demo checking,2026-09-01,2026-10-31,
+2026-09-24,Book Store refund,21.99,Shopping,fc-0007,refund,Demo checking,2026-09-01,2026-10-31,returned item
+2026-10-01,Monthly salary,3800.00,Income,fc-0008,income,Demo checking,2026-09-01,2026-10-31,payroll
+2026-10-02,Apartment rent,-1400.00,Housing,fc-0009,expense,Demo checking,2026-09-01,2026-10-31,
+2026-10-06,Greenleaf Market groceries,-149.30,Groceries,fc-0010,expense,Demo checking,2026-09-01,2026-10-31,
+2026-10-12,Electric utility,-95.60,Utilities,fc-0011,expense,Demo checking,2026-09-01,2026-10-31,
+2026-10-15,Savings transfer,-300.00,Savings,fc-0012,transfer,Demo checking,2026-09-01,2026-10-31,monthly
+2026-10-18,City Transit pass,-78.00,Transport,fc-0013,expense,Demo checking,2026-09-01,2026-10-31,
+2026-10-23,Dining restaurant,-54.20,Dining,fc-0014,expense,Demo checking,2026-09-01,2026-10-31,

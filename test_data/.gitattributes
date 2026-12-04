@@ -1,0 +1,4 @@
+# Keep fixture bytes exact on every platform. format-variants.csv deliberately
+# uses a UTF-8 byte order mark and CRLF line endings; without this, Git's
+# line-ending conversion (core.autocrlf) would rewrite them on checkout.
+*.csv -text

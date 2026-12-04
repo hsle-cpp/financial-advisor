@@ -1,0 +1,31 @@
+@startuml
+' Guided review status (agent_reviews.status) in python_backend/app.py.
+hide empty description
+
+[*] --> QUEUED : POST /api/agent-reviews\nreturns 202
+QUEUED --> RUNNING : the worker thread starts
+RUNNING --> COMPLETED : the output passes validation, or\nMONTHLY uses its fixed fallback sections
+RUNNING --> INVALID_OUTPUT : SPENDING or SAVINGS_GOAL\noutput fails validation
+RUNNING --> UNAVAILABLE : model error, outage\nor offline mode
+RUNNING --> INTERRUPTED : consent changed\nbefore the result was saved
+RUNNING --> STALE : the analysis or goal revision\nchanged before the result was saved
+QUEUED --> INTERRUPTED : the API restarted
+RUNNING --> INTERRUPTED : the API restarted
+
+note as ReadTime
+  A restart includes uvicorn reloading after a code change:
+  initialize() marks every QUEUED or RUNNING review INTERRUPTED.
+
+  GET /api/agent-reviews/:id can report a different status
+  without changing the stored one:
+  - INTERRUPTED if consent changed after the review started
+  - STALE if the analysis or goal revision changed
+  - UNAVAILABLE if still QUEUED or RUNNING after
+    90 seconds for MONTHLY or 20 seconds for the other modes
+  A worker that finishes after that still saves its result,
+  so a later read can report COMPLETED.
+  Content is returned only when the reported status is
+  COMPLETED. Unknown or deleted reviews return 404, and
+  every review returns 403 while consent is off.
+end note
+@enduml

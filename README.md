@@ -41,13 +41,13 @@ For real AI, install and start [Ollama](https://ollama.com/download), then run `
 
 ## Try the app
 
-1. Import the sample CSV from **Home** and accept local analysis consent.
+1. Import the sample CSV from **Home** and accept local analysis consent. You can also drop a CSV file anywhere on the page.
 2. Choose a month and inspect the money in, money out, and transaction categories.
-3. Open **Insights**. Ask Anix a suggested question, inspect its sources, then try a guided review or category suggestions.
-4. Use **Activity** to correct a category and **Goals** to enter an amount already saved.
-5. Use **Privacy** in the top bar to turn off analysis or delete local demo records.
+3. Open **Insights**. Ask Anix a suggested question, inspect its sources, then try a guided review or category suggestions. Each month keeps its own conversation, and answers based on data that has since changed are marked.
+4. Use **Activity** to correct a category, apply it to similar transactions in every month, and remember it for future imports. Use **Goals** to enter an amount already saved.
+5. Use **Activity → Imported statements** to delete one statement, and **Privacy** in the top bar to turn off analysis or delete all local demo records. The button beside **Privacy** switches between automatic, light, and dark themes.
 
-CSV imports require `date,description,amount` columns with `YYYY-MM-DD` dates and negative spending amounts. Optional columns include `category`, `transaction_id`, `transaction_type`, `account_label`, `statement_start`, and `statement_end`. Imports are limited to 1,000 rows and 2 MB. The original CSV bytes are not retained. Imported statements may be incomplete or overlap; recorded cash flow is not an account balance or verified savings.
+The API reads `date,description,amount` columns with `YYYY-MM-DD` dates and negative spending amounts. The import dialog converts other bank layouts in the browser, such as separate debit and credit columns, other date orders, positive spending, or summary lines above the column names, and lists every problem or previews the first rows before anything is saved. Optional columns include `category`, `transaction_id`, `transaction_type`, `account_label`, `statement_start`, and `statement_end`. Imports are limited to 1,000 rows and 2 MB. The original CSV bytes are not retained. Imported statements may be incomplete or overlap; recorded cash flow is not an account balance or verified savings.
 
 ## How Insights works
 
@@ -67,7 +67,7 @@ cd frontend && npm run build
 
 ## Project map
 
-- `frontend/src/` — React UI and API client
+- `frontend/src/` — React UI, API client, and bank-format CSV conversion (`csv.js`)
 - `python_backend/app.py` — FastAPI routes, analysis, evidence, AI integration, and mock mode
 - `python_backend/sample.csv` — safe sample statement
 - `scripts/start.sh`, `scripts/stop.sh` — local development lifecycle

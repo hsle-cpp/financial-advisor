@@ -1,0 +1,13 @@
+Description,,Summary Amt.
+Beginning balance as of 11/01/2026,,"2,310.44"
+Total credits,,"2,100.00"
+Total debits,,"-1,611.07"
+Ending balance as of 11/30/2026,,"2,799.37"
+
+Date,Description,Amount,Running Bal.
+11/01/2026,Beginning balance as of 11/01/2026,,"2,310.44"
+11/02/2026,"APARTMENT RENT, UNIT 4B",-1450.00,"860.44"
+11/04/2026,FRESH MARKET 0042,-56.30,"804.14"
+11/10/2026,CORNER CAFE,-4.77,"799.37"
+11/15/2026,PAYROLL DEPOSIT ACME CORP,"2,100.00","2,899.37"
+11/22/2026,ELECTRIC UTILITY AUTOPAY,-100.00,"2,799.37"

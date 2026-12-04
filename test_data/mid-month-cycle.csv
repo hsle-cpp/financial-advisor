@@ -1,0 +1,9 @@
+date,description,amount,transaction_type,statement_start,statement_end
+2026-09-15,Payroll deposit,1900.00,income,2026-09-15,2026-10-14
+2026-09-16,Greenleaf Market groceries,-87.60,expense,2026-09-15,2026-10-14
+2026-09-22,Electric utility,-79.45,expense,2026-09-15,2026-10-14
+2026-09-29,Corner Cafe,-9.80,expense,2026-09-15,2026-10-14
+2026-10-01,Payroll deposit,1900.00,income,2026-09-15,2026-10-14
+2026-10-02,Apartment rent,-1400.00,expense,2026-09-15,2026-10-14
+2026-10-09,Greenleaf Market groceries,-102.15,expense,2026-09-15,2026-10-14
+2026-10-14,City Transit pass,-78.00,expense,2026-09-15,2026-10-14

@@ -1,0 +1,61 @@
+@startuml
+' UC-05: Ask Anix (POST /api/chat) and the checks applied to each answer.
+|Anix user|
+start
+:Ask a question about the selected month;
+|React app|
+:POST /api/chat with the question, the period\nand expectedAnalysisRevision;
+|FastAPI|
+if (Invalid input, consent off, no rows in the month,\nor an out-of-date revision?) then (yes)
+  :Return 400, 403 or 409;
+  stop
+endif
+:Build the month's evidence: calculations, categories,\ncoverage, comparison, recurring candidates and guidance;
+if (Mentions budget, save, debt or repayment,\nand no out-of-scope term?) then (yes)
+  :Return a draft guidance answer that cites a calculation,\nthe guidance entry and coverage, with no model call;
+  stop
+endif
+if (Uses a transaction word such as merchant,\ncharge, payment, paid or bought?) then (yes)
+  :Rank the month's rows by keyword overlap, plus embedding\nsimilarity from the model service in local mode;
+  :Add up to five matching transactions to the evidence;
+endif
+if (Contains an out-of-scope term such as account balance,\ndue date, invest or tax, matched as a substring?) then (yes)
+  :Return supported: false with a fixed reply;
+  stop
+endif
+|Model service|
+:Answer as JSON with supported, text and evidenceIds.\nThe schema allows only the supplied evidence IDs;
+|FastAPI|
+if (The model call failed?) then (yes)
+  :Return 503;
+  stop
+elseif (Consent or a revision changed during the call?) then (yes)
+  :Return 409;
+  stop
+elseif (The answer has the wrong shape?) then (yes)
+  :Return 503;
+  stop
+elseif (supported is false?) then (yes)
+  :Return a fixed "not enough evidence" reply;
+  stop
+elseif (Not 1 to 5 known evidence IDs?) then (yes)
+  :Return 503;
+  stop
+elseif (Only guidance is cited?) then (yes)
+  :Return a fixed "not enough transaction evidence" reply;
+  stop
+endif
+if (Is the reply 1 to 600 characters, with every dollar amount\nfound in a cited evidence text and no other dollar sign?) then (yes)
+  :Use the model's reply;
+else (no)
+  :Use a fixed sentence and set proseFallback: true;
+endif
+:Return the reply, the cited evidence and claims;
+|React app|
+:Show the answer and its sources;
+|Anix user|
+:Open a source;
+|React app|
+:GET /api/evidence/:sourceId\nwith period and analysisRevision;
+stop
+@enduml
