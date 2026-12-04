@@ -34,7 +34,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# These rules mirror parse_csv() in python_backend/app.py. When the backend can
+# These rules mirror check_csv() in python_backend/app.py. When the backend can
 # be imported, its CATEGORIES and RULES are used instead of the copies below.
 MAX_BYTES = 2_000_000
 MAX_ROWS = 1_000

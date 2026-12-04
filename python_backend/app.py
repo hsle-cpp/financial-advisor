@@ -55,6 +55,7 @@ def initialize():
         CREATE TABLE IF NOT EXISTS transactions (id INTEGER PRIMARY KEY, import_id INTEGER NOT NULL REFERENCES imports(id) ON DELETE CASCADE, posted TEXT NOT NULL, description TEXT NOT NULL, amount_cents INTEGER NOT NULL, category TEXT NOT NULL, label_source TEXT NOT NULL, suggested_category TEXT);
         CREATE TABLE IF NOT EXISTS feedback (id INTEGER PRIMARY KEY, useful INTEGER NOT NULL, created_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS agent_reviews (id TEXT PRIMARY KEY, request_key TEXT NOT NULL UNIQUE, mode TEXT NOT NULL, status TEXT NOT NULL, analysis_revision INTEGER NOT NULL, goal_revision INTEGER NOT NULL, consent_generation INTEGER NOT NULL, created_at REAL NOT NULL, artifact TEXT);
+        CREATE TABLE IF NOT EXISTS category_rules (id INTEGER PRIMARY KEY, merchant_key TEXT NOT NULL UNIQUE, category TEXT NOT NULL, saved_at TEXT NOT NULL);
         INSERT OR IGNORE INTO settings(id) VALUES(1);
         """)
         additions = {
@@ -81,6 +82,11 @@ def dollars(cents):
 
 def money(value):
     return f"${value:,.2f}"
+
+
+def merchant_key(description):
+    """A description reduced to lowercase letters, so store numbers, dates, and punctuation do not split one merchant."""
+    return re.sub(r" +", " ", re.sub(r"[^a-z ]", " ", re.sub(r"\d+", " ", description.lower()))).strip()
 
 
 def period_list(conn):
@@ -165,7 +171,7 @@ def analysis(conn, period=None):
         delta = 100 * (spending - prior) / prior
         insights.append({"title": "Compared with last month", "body": f"Recorded spending is {abs(delta):.0f}% {'higher' if delta >= 0 else 'lower'} than {previous}; check both months' coverage.", "type": "trend", "evidenceIds": ["comparison"], "assumptions": ["Both months may have incomplete statements."]})
     insights.append({"title": "A possible next step" if income > spending else "Watch your cash flow", "body": "Review your recorded cash flow and actual account records before choosing a savings amount." if income > spending else "Recorded spending is at or above income. Review categories and coverage before new commitments.", "type": "idea", "evidenceIds": ["cash_flow", f"guidance:{'saving' if income > spending else 'budgeting'}-basics@{GUIDANCE['version']}"], "assumptions": ["Recorded net cash flow is not verified savings or a balance."], "guidanceVersion": GUIDANCE["version"]})
-    transactions = [{"id": r["id"], "sourceId": f"transaction:{r['id']}", "importId": r["import_id"], "posted": r["posted"], "description": r["description"], "merchant": r["description"], "amount": dollars(r["amount_cents"]), "category": r["category"], "original_category": r["original_category"], "transaction_type": kind(r), "label_source": r["label_source"], "corrected_at": r["corrected_at"], "suggested_category": r["suggested_category"], "needs_review": r["category"] == "Other" and r["label_source"] != "USER"} for r in current]
+    transactions = [{"id": r["id"], "sourceId": f"transaction:{r['id']}", "importId": r["import_id"], "posted": r["posted"], "description": r["description"], "merchant": r["description"], "amount": dollars(r["amount_cents"]), "category": r["category"], "original_category": r["original_category"], "transaction_type": kind(r), "label_source": r["label_source"], "corrected_at": r["corrected_at"], "suggested_category": r["suggested_category"], "needs_review": r["category"] == "Other" and r["label_source"] not in ("USER", "SAVED_RULE")} for r in current]
     current_coverage = coverage(conn, period)
     prior_coverage = coverage(conn, previous) if prior is not None else None
     compare = {"status": "qualified" if current_coverage["status"] != "declared" or prior_coverage["status"] != "declared" or current_coverage["overlapCandidates"] or prior_coverage["overlapCandidates"] else "available", "period": previous, "spending": dollars(prior), "change": dollars(spending-prior), "percent": round(100*(spending-prior)/prior, 1) if prior else None, "coverageNotes": current_coverage["notes"] + prior_coverage["notes"]} if prior is not None else {"status": "unavailable", "reason": "Immediately preceding calendar month has no imported rows."}
@@ -176,29 +182,34 @@ def state(conn):
     s = settings(conn)
     last = conn.execute("SELECT filename,imported_at,row_count FROM imports ORDER BY id DESC LIMIT 1").fetchone()
     periods = period_list(conn)
-    return {"consent": bool(s["consent"]), "goal": {"name": s["goal_name"], "target": dollars(s["goal_target_cents"]), "saved": dollars(s["goal_saved_cents"])}, "last_import": dict(last) if last and s["consent"] else None, "analysis": analysis(conn) if s["consent"] else analysis_empty(), "periods": periods if s["consent"] else [], "analysisRevision": s["analysis_revision"]}
+    return {"consent": bool(s["consent"]), "goal": {"name": s["goal_name"], "target": dollars(s["goal_target_cents"]), "saved": dollars(s["goal_saved_cents"])}, "last_import": dict(last) if last and s["consent"] else None, "analysis": analysis(conn) if s["consent"] else analysis_empty(), "periods": periods if s["consent"] else [], "analysisRevision": s["analysis_revision"], "goalRevision": s["goal_revision"]}
 
 
 def analysis_empty():
     return {"period": None, "income": 0, "spending": 0, "net": 0, "cash_flow_ratio_estimate": 0, "categories": [], "previous_spending": None, "transactions": [], "insights": [], "count": 0, "transfers": 0, "refunds": 0, "unclassified": 0, "coverage": None, "comparison": {"status": "unavailable"}}
 
 
-def parse_csv(raw):
+def check_csv(raw):
+    """Run every import check and collect the problems instead of stopping at the first one.
+
+    Returns (entries, declared, ignored, problems). Each row reports its first problem. A
+    problem with the file itself (size, structure, or headers) stops the checks. The order
+    matches the import, so problems[0] is always the message POST /api/imports returns.
+    """
+    entries, ignored, problems, declared_ranges = [], [], [], set()
     if not raw or not raw.strip():
-        fail(400, "CSV has no transactions.")
+        return entries, (None, None), ignored, ["CSV has no transactions."]
     if len(raw.encode("utf-8")) > 2_000_000:
-        fail(400, "CSV exceeds the 2 MB demo limit.")
+        return entries, (None, None), ignored, ["CSV exceeds the 2 MB demo limit."]
     try:
         reader = csv.DictReader(io.StringIO(raw.lstrip("\ufeff"), newline=""), strict=True)
         headers = [h.strip().lower() for h in (reader.fieldnames or [])]
         if len(headers) != len(set(headers)):
-            fail(400, "CSV has duplicate column names.")
+            return entries, (None, None), ignored, ["CSV has duplicate column names."]
         if not {"date", "description", "amount"}.issubset(headers):
-            fail(400, "CSV needs date, description, and amount columns.")
+            return entries, (None, None), ignored, ["CSV needs date, description, and amount columns."]
         reader.fieldnames = headers
-        entries = []
         ignored = sorted(set(headers) - {"date", "description", "amount", "category", "transaction_id", "transaction_type", "account_label", "statement_start", "statement_end"})
-        declared_ranges = set()
         for line, row in enumerate(reader, 2):
             try:
                 if None in row or any(v is None for v in row.values()):
@@ -207,7 +218,10 @@ def parse_csv(raw):
                 description = row["description"].strip()
                 if not 1 <= len(description) <= 140:
                     raise ValueError("description must be 1-140 characters")
-                value = Decimal(row["amount"].strip().replace("$", "").replace(",", ""))
+                try:
+                    value = Decimal(row["amount"].strip().replace("$", "").replace(",", ""))
+                except InvalidOperation:
+                    raise ValueError("amount is invalid") from None
                 if not value.is_finite() or not value or abs(value) > 1_000_000 or value.as_tuple().exponent < -2:
                     raise ValueError("amount is invalid")
                 cents = int(value * 100)
@@ -230,17 +244,45 @@ def parse_csv(raw):
                     declared_ranges.add((start, end))
                 entries.append((posted, description, cents, category, "EXPLICIT" if explicit else "RULE", statement_id, transaction_type, account_label, category))
             except (ValueError, InvalidOperation) as ex:
-                fail(400, f"Row {line}: {ex}")
+                problems.append(f"Row {line}: {ex}")
             if len(entries) > 1000:
-                fail(400, "CSV exceeds the 1,000 transaction demo limit.")
+                problems.append("CSV exceeds the 1,000 transaction demo limit.")
+                break
     except csv.Error as ex:
-        fail(400, f"CSV is invalid: {ex}")
-    if not entries:
-        fail(400, "CSV has no transactions.")
+        problems.append(f"CSV is invalid: {ex}")
+    if not entries and not problems:
+        problems.append("CSV has no transactions.")
     if len(declared_ranges) > 1:
-        fail(400, "CSV must use one statement range.")
-    declared = next(iter(declared_ranges), (None, None))
+        problems.append("CSV must use one statement range.")
+    declared = next(iter(declared_ranges)) if len(declared_ranges) == 1 else (None, None)
+    return entries, declared, ignored, problems
+
+
+def parse_csv(raw):
+    entries, declared, ignored, problems = check_csv(raw)
+    if problems:
+        fail(400, problems[0])
     return entries, declared, ignored
+
+
+def saved_rules(conn):
+    return {row["merchant_key"]: row["category"] for row in conn.execute("SELECT merchant_key,category FROM category_rules")}
+
+
+def apply_saved_rules(entries, rules):
+    """Give each row without a category from the file the category saved for its merchant."""
+    result, matched = [], 0
+    for entry in entries:
+        category = rules.get(merchant_key(entry[1])) if entry[4] != "EXPLICIT" else None
+        if category:
+            entry = (*entry[:3], category, "SAVED_RULE", *entry[5:8], category)
+            matched += 1
+        result.append(entry)
+    return result, matched
+
+
+def rule_list(conn):
+    return [{"id": r["id"], "merchantKey": r["merchant_key"], "category": r["category"], "savedAt": r["saved_at"]} for r in conn.execute("SELECT * FROM category_rules ORDER BY merchant_key")]
 
 
 def ollama_url():
@@ -391,6 +433,15 @@ class Category(BaseModel):
     category: str
     expectedAnalysisRevision: int | None = None
 
+class BulkCategory(BaseModel):
+    ids: list[int]
+    category: str
+    expectedAnalysisRevision: int | None = None
+
+class CategoryRule(BaseModel):
+    description: str
+    category: str
+
 class Goal(BaseModel):
     name: str
     target: Decimal
@@ -504,13 +555,49 @@ def import_statement(body: ImportRequest):
         previous_import = conn.execute("SELECT id,row_count FROM imports WHERE checksum=?", (checksum,)).fetchone()
         if previous_import:
             result = state(conn)
-            result["importResult"] = {"importId": previous_import["id"], "acceptedCount": previous_import["row_count"], "periods": sorted({e[0][:7] for e in entries}), "ignoredColumns": ignored, "replayed": True}
+            result["importResult"] = {"importId": previous_import["id"], "acceptedCount": previous_import["row_count"], "periods": sorted({e[0][:7] for e in entries}), "ignoredColumns": ignored, "replayed": True, "savedRuleMatches": 0}
             return result
+        entries, matched = apply_saved_rules(entries, saved_rules(conn))
         cursor = conn.execute("INSERT INTO imports(filename,imported_at,row_count,checksum,declared_start,declared_end,observed_start,observed_end,ignored_columns) VALUES(?,?,?,?,?,?,?,?,?)", (Path(body.filename).name[:100] or "statement.csv", datetime.now(timezone.utc).isoformat(), len(entries), checksum, *declared, min(e[0] for e in entries), max(e[0] for e in entries), json.dumps(ignored)))
         conn.executemany("INSERT INTO transactions(import_id,posted,description,amount_cents,category,label_source,statement_id,transaction_type,account_label,original_category) VALUES(?,?,?,?,?,?,?,?,?,?)", [(cursor.lastrowid, *entry) for entry in entries])
         conn.execute("UPDATE settings SET analysis_revision=analysis_revision+1 WHERE id=1")
         result = state(conn)
-        result["importResult"] = {"importId": cursor.lastrowid, "acceptedCount": len(entries), "periods": sorted({e[0][:7] for e in entries}), "ignoredColumns": ignored, "replayed": False}
+        result["importResult"] = {"importId": cursor.lastrowid, "acceptedCount": len(entries), "periods": sorted({e[0][:7] for e in entries}), "ignoredColumns": ignored, "replayed": False, "savedRuleMatches": matched}
+        return result
+
+
+@app.post("/api/imports/preview")
+def preview_import(body: ImportRequest):
+    """Check a CSV without saving anything. Consent is not needed, because nothing is stored;
+    the answers that depend on stored records are null while consent is off."""
+    entries, declared, ignored, problems = check_csv(body.csv)
+    result = {"valid": not problems, "problems": problems[:200], "problemCount": len(problems), "acceptedCount": len(entries), "periods": sorted({e[0][:7] for e in entries}), "observedStart": min((e[0] for e in entries), default=None), "observedEnd": max((e[0] for e in entries), default=None), "declaredStart": declared[0], "declaredEnd": declared[1], "ignoredColumns": ignored, "alreadyImported": None, "possibleDuplicates": None, "savedRuleMatches": None}
+    with db() as conn:
+        if settings(conn)["consent"]:
+            result["alreadyImported"] = conn.execute("SELECT 1 FROM imports WHERE checksum=?", (hashlib.sha256(body.csv.encode()).hexdigest(),)).fetchone() is not None
+            entries, result["savedRuleMatches"] = apply_saved_rules(entries, saved_rules(conn))
+            # The same row signature that coverage() uses to flag overlaps between imports.
+            existing = conn.execute("SELECT posted,amount_cents,description,statement_id FROM transactions WHERE posted BETWEEN ? AND ?", (result["observedStart"], result["observedEnd"])).fetchall() if entries else []
+            signatures = {(r["posted"], r["amount_cents"], re.sub(r"\s+", " ", r["description"].strip().lower())) for r in existing}
+            statement_ids = {r["statement_id"] for r in existing if r["statement_id"]}
+            result["possibleDuplicates"] = sum(1 for e in entries if (e[0], e[2], re.sub(r"\s+", " ", e[1].strip().lower())) in signatures or (e[5] and e[5] in statement_ids))
+    result["sample"] = [{"date": e[0], "description": e[1], "amount": f"{dollars(e[2]):.2f}", "category": e[3], "labelSource": e[4]} for e in entries[:5]]
+    return result
+
+
+@app.delete("/api/imports/{import_id}")
+def delete_import(import_id: int):
+    with LOCK, db() as conn:
+        if not settings(conn)["consent"]:
+            fail(403, "Analysis consent required.")
+        item = conn.execute("SELECT filename,(SELECT COUNT(*) FROM transactions WHERE import_id=imports.id) AS removed FROM imports WHERE id=?", (import_id,)).fetchone()
+        if not item:
+            fail(404, "Statement not found.")
+        # transactions.import_id cascades, and db() turns foreign keys on, so the rows go too.
+        conn.execute("DELETE FROM imports WHERE id=?", (import_id,))
+        conn.execute("UPDATE settings SET analysis_revision=analysis_revision+1 WHERE id=1")
+        result = state(conn)
+        result["deletedImport"] = {"importId": import_id, "filename": item["filename"], "removedCount": item["removed"]}
         return result
 
 
@@ -528,6 +615,85 @@ def change_category(transaction_id: int, body: Category):
             fail(400, "Transaction not found.")
         conn.execute("UPDATE settings SET analysis_revision=analysis_revision+1 WHERE id=1")
         return state(conn)
+
+
+@app.patch("/api/transactions")
+def change_categories(body: BulkCategory):
+    """Correct several rows at once, with one revision increase instead of one per row."""
+    ids = sorted(set(body.ids))
+    if body.category not in CATEGORIES:
+        fail(400, "Choose a listed category.")
+    if not 1 <= len(ids) <= 1000:
+        fail(400, "Choose 1 to 1,000 transactions.")
+    with LOCK, db() as conn:
+        if not settings(conn)["consent"]:
+            fail(403, "Analysis consent required.")
+        if body.expectedAnalysisRevision is not None and body.expectedAnalysisRevision != settings(conn)["analysis_revision"]:
+            fail(409, "Your data changed. Refresh transactions.")
+        marks = ",".join("?" * len(ids))
+        if conn.execute(f"SELECT COUNT(*) FROM transactions WHERE id IN ({marks})", ids).fetchone()[0] != len(ids):
+            fail(400, "Transaction not found.")
+        conn.execute(f"UPDATE transactions SET category=?,label_source='USER',suggested_category=NULL,corrected_at=? WHERE id IN ({marks})", (body.category, datetime.now(timezone.utc).isoformat(), *ids))
+        conn.execute("UPDATE settings SET analysis_revision=analysis_revision+1 WHERE id=1")
+        result = state(conn)
+        result["updatedCount"] = len(ids)
+        return result
+
+
+@app.get("/api/transactions/{transaction_id}/similar")
+def similar_transactions(transaction_id: int):
+    """Rows in any month whose description has the same merchant_key() as this row's."""
+    with db() as conn:
+        s = settings(conn)
+        if not s["consent"]:
+            fail(403, "Analysis consent required.")
+        row = conn.execute("SELECT description FROM transactions WHERE id=?", (transaction_id,)).fetchone()
+        if not row:
+            fail(404, "Transaction not found.")
+        key = merchant_key(row["description"])
+        result = {"transactionId": transaction_id, "merchantKey": None, "savedRule": None, "matches": [], "analysisRevision": s["analysis_revision"]}
+        if len(key) < 3:
+            return result
+        rule = conn.execute("SELECT category FROM category_rules WHERE merchant_key=?", (key,)).fetchone()
+        result.update({"merchantKey": key, "savedRule": rule["category"] if rule else None})
+        for r in conn.execute("SELECT id,posted,description,amount_cents,category,label_source FROM transactions WHERE id<>? ORDER BY posted DESC,id DESC", (transaction_id,)):
+            if merchant_key(r["description"]) == key:
+                result["matches"].append({"id": r["id"], "posted": r["posted"], "description": r["description"], "amount": f"{dollars(r['amount_cents']):.2f}", "category": r["category"], "label_source": r["label_source"]})
+        return result
+
+
+@app.get("/api/category-rules")
+def get_category_rules():
+    with db() as conn:
+        if not settings(conn)["consent"]:
+            fail(403, "Analysis consent required.")
+        return {"rules": rule_list(conn)}
+
+
+@app.put("/api/category-rules")
+def save_category_rule(body: CategoryRule):
+    """Remember a category for future imports. Existing rows are not changed."""
+    key = merchant_key(body.description)
+    if body.category not in CATEGORIES:
+        fail(400, "Choose a listed category.")
+    if len(body.description) > 140 or len(key) < 3:
+        fail(400, "A rule needs a description of up to 140 characters with at least three letters.")
+    with LOCK, db() as conn:
+        if not settings(conn)["consent"]:
+            fail(403, "Analysis consent required.")
+        conn.execute("INSERT INTO category_rules(merchant_key,category,saved_at) VALUES(?,?,?) ON CONFLICT(merchant_key) DO UPDATE SET category=excluded.category,saved_at=excluded.saved_at", (key, body.category, datetime.now(timezone.utc).isoformat()))
+        rules = rule_list(conn)
+        return {"rule": next(rule for rule in rules if rule["merchantKey"] == key), "rules": rules}
+
+
+@app.delete("/api/category-rules/{rule_id}")
+def delete_category_rule(rule_id: int):
+    with LOCK, db() as conn:
+        if not settings(conn)["consent"]:
+            fail(403, "Analysis consent required.")
+        if not conn.execute("DELETE FROM category_rules WHERE id=?", (rule_id,)).rowcount:
+            fail(404, "Rule not found.")
+        return {"rules": rule_list(conn)}
 
 
 @app.put("/api/goal")
@@ -549,7 +715,7 @@ def feedback(body: Feedback):
 @app.delete("/api/data")
 def delete_data():
     with LOCK, db() as conn:
-        for table in ("agent_reviews", "transactions", "imports", "feedback"):
+        for table in ("agent_reviews", "transactions", "imports", "feedback", "category_rules"):
             conn.execute(f"DELETE FROM {table}")
         conn.execute("UPDATE settings SET consent=0,consent_generation=consent_generation+1,analysis_revision=analysis_revision+1,goal_revision=goal_revision+1,goal_configured=0,goal_name='Emergency fund',goal_target_cents=150000,goal_saved_cents=90000 WHERE id=1")
         return state(conn)
@@ -567,7 +733,7 @@ def recurring(conn, period):
         if row["transaction_type"] not in (None, "expense") or row["category"] == "Savings":
             continue
         if row["posted"][:7] in {period, previous}:
-            name = re.sub(r" +", " ", re.sub(r"[^a-z ]", " ", re.sub(r"\d+", " ", row["description"].lower()))).strip()
+            name = merchant_key(row["description"])
             if len(name) >= 3:
                 groups[(name, row["amount_cents"])].append(row)
     result = []
@@ -597,7 +763,7 @@ def suggest_labels():
     with LOCK, db() as conn:
         if not settings(conn)["consent"]:
             fail(403, "Analysis consent required.")
-        rows = [dict(r) for r in conn.execute("SELECT id,description,amount_cents FROM transactions WHERE category='Other' AND label_source!='USER' AND suggested_category IS NULL ORDER BY id LIMIT 12")]
+        rows = [dict(r) for r in conn.execute("SELECT id,description,amount_cents FROM transactions WHERE category='Other' AND label_source NOT IN ('USER','SAVED_RULE') AND suggested_category IS NULL ORDER BY id LIMIT 12")]
         version = revisions(settings(conn))
     if not rows:
         with db() as conn:
